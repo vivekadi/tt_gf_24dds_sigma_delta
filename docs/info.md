@@ -41,7 +41,9 @@ sample. Its mean output is `sample / 1024`. Thus code 1023 has density
 | uio_in[7:0] | Unused |
 | uio_out, uio_oe | Always zero; bidirectional pins are inputs |
 
-Outputs are masked to zero whenever reset is asserted or ena is low.
+Outputs are masked to zero on a rising system-clock edge that samples reset
+asserted or ena low. Blanking is synchronous; allow a clock edge after changing
+these controls.
 Input synchronizers and edge history continue running while disabled;
 strobes observed while disabled are discarded. Keep serial pins low for at
 least four system clocks before re-enabling to drain any pending edges.

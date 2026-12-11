@@ -13,7 +13,7 @@ Local checks performed 2026-12-11, targeting a 25 MHz clock (40 ns):
 | 1x1 tile routing fit | Pending hosted GDS build |
 | DRC, LVS and Tiny Tapeout precheck | Pending hosted build and precheck |
 | GF180 standard-cell gate-level tests | Pending hosted gl_test job |
-| GitHub publication | Requires authenticated GitHub access |
+| GitHub publication | Initial commit 9ac5a75 pushed; subsequent timing fix under validation |
 | Shuttle registration/order/submission | Not performed by repository upload |
 
 Generic synthesis produces 448 primitive cells including 95 flip-flops:
@@ -56,3 +56,18 @@ GitHub runner and are deliberately not embedded in the project build files.
    GitHub Pages for the viewer, and use the repository in the submission portal.
 5. Retain time for one hardening iteration and pinout/bring-up review before
    the user's deadline. No physical-readiness claim is made until those jobs pass.
+
+## First hosted hardening run
+
+Commit `9ac5a75` passed docs, RTL/generic-netlist tests, GDS generation, and
+GF180 gate-level tests. The physical reports show zero routed and Magic DRC
+errors, zero LVS differences, and 41.2495% standard-cell utilization. However,
+the worst setup slack is -1.4914 ns on a reset-input-to-output combinational
+path, despite +7.9194 ns register-to-register setup slack and +0.3844 ns hold
+slack. A green GDS job alone does not establish timing closure.
+
+Output blanking has been changed to sample reset/enable on the system clock,
+removing that combinational input-to-output path. All headline local counts
+above describe the initial implementation; the revised physical results must
+be checked on the next hosted run. GitHub Pages publication is a separate
+repository setting, and its absence caused the initial viewer job to fail.

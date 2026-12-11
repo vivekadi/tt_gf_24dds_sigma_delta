@@ -167,3 +167,29 @@ async def pdm_density_and_spectrum(dut):
     Path("output").mkdir(exist_ok=True)
     Path("output/metrics.json").write_text(json.dumps(report, indent=2) + "\n")
     dut._log.info("PDM reconstruction: %s", report)
+
+
+@cocotb.test()
+async def synchronous_output_blanking(dut):
+    b = Bench(dut)
+    await b.hold(0, reset=True)
+    await b.hold(0, 8)
+    held = int(dut.uo_out.value)
+    assert held != 0
+    dut.ena.value = 0
+    await Timer(5, unit="ns")
+    assert int(dut.uo_out.value) == held
+    await b.tick(ena=0)
+    dut.ena.value = 1
+    await Timer(5, unit="ns")
+    assert int(dut.uo_out.value) == 0
+    await b.tick()
+    held = int(dut.uo_out.value)
+    dut.rst_n.value = 0
+    await Timer(5, unit="ns")
+    assert int(dut.uo_out.value) == held
+    await b.tick(reset=True)
+    dut.rst_n.value = 1
+    await Timer(5, unit="ns")
+    assert int(dut.uo_out.value) == 0
+    await b.tick()

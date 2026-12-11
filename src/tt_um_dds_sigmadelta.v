@@ -96,7 +96,13 @@ module tt_um_dds_sigmadelta (
         end
     end
 
-    assign uo_out = (ena && rst_n) ? {wave_out[9:3], sigma_acc[10]} : 8'b0;
+    // Sample output blanking on clk, matching the synchronous core controls.
+    // Avoid a direct high-fanout reset/enable path from input to output pins.
+    reg output_active;
+    always @(posedge clk)
+        output_active <= rst_n && ena;
+
+    assign uo_out = output_active ? {wave_out[9:3], sigma_acc[10]} : 8'b0;
     assign uio_out = 8'b0;
     assign uio_oe = 8'b0;
     wire _unused = &{ui_in[7:5], uio_in, 1'b0};
