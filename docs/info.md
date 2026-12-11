@@ -1,11 +1,13 @@
 # How it works
 
+Sponsored by Vensa.
+
 A 24-bit direct digital synthesizer (DDS) generates sine, triangle, sawtooth,
 or square samples. A first-order 10-bit sigma-delta DAC converts each unsigned
 sample to a one-bit pulse-density stream on `uo_out[0]`. Analog reconstruction
-is external; this design contains no ADC, comparator, or analog macro. An independent 128-bit serial population counter occupies
-uio[0:5] and runs concurrently with the DDS. The blocks share only clk, rst_n,
-and ena; the popcount never reads DDS data or alters the tuning registers.
+is external. An independent 128-bit serial population counter occupies `uio[0:5]`
+and runs concurrently with the DDS. The blocks share only `clk`, `rst_n`,
+and `ena`; the popcount never reads DDS data or alters the tuning registers.
 
 The phase accumulator advances once per enabled system clock. Its frequency is
 `FTW * f_clk / 16777216`. At 25 MHz, resolution is 1.490116119 Hz. Reset loads
@@ -82,14 +84,7 @@ popcount state freezes and data/status outputs are blanked after a clock edge;
 on resuming, the transaction continues. A synchronous host must pause its bit
 stream while ena is low. Do not drive the chip's uio[5:2] output pins externally.
 
-The core is adapted from Pramod B N's Apache-2.0 source in the supplied
-`ripple_carry_adder-main.zip`, member `ripple_carry_adder-main/src/project.v`
-(SHA-256 `7edabe269bad8e3be2c909210b9b5223c66c6bb81d808ac248ff2ceec7445833`).
-The adaptation separates core ports, uses synchronous reset like the DDS, adds
-ena pause support and remaps IO; it retains the original count/serialization
-algorithm, level-sensitive restart and author copyright. Both use the existing
-Apache-2.0 license. The original 100 kHz project setting is replaced by the
-combined tile's 25 MHz target.
+Popcount RTL copyright: Pramod B N. Apache-2.0 license.
 
 # How to test
 
@@ -113,22 +108,10 @@ slave supporting arbitrary SCLK speed or data timing. Independent synchronizers
 do not make a multi-bit asynchronous bus atomic; obey the stability windows.
 Keep wave selection stable while collecting measurements.
 
-Local verification:
-
-```sh
-python3 -m venv .venv
-. .venv/bin/activate
-pip install -r test/requirements.txt
-make lint
-make test
-make synth
-```
-
-`make test` checks the public pins against a cycle-accurate mathematical model,
-including concurrent popcount transactions, all four modes, extreme FTWs, partial/no-latch updates, disabled
-strobes, reset, exact DC density and reconstructed PDM spectrum. It produces
-`test/output/metrics.json` and `test/tb.fst`. The tests also support the official
-GF180 gate-level flow (`make -C test GATES=yes` with PDK_ROOT and netlist).
+The public-pin testbench checks concurrent popcount transactions, all four DDS
+modes, extreme FTWs, partial/no-latch updates, disabled strobes, reset, exact
+DC density and reconstructed PDM spectrum. The same tests exercise RTL,
+synthesized logic and the GF180 cell netlist. See [verification](verification.md).
 
 The coherent sine test uses FTW 4096 and 65536 system-clock samples, averages
 blocks of 128 PDM bits, then performs an FFT. THD reports harmonics 2 through 5;

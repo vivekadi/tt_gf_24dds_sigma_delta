@@ -1,9 +1,9 @@
-# Based on TinyTapeout/ttgf-verilog-template (yaml_version 6).
+# GF180 digital interface.
 project:
   title: "DDS, sigma-delta DAC and serial popcount"
   author: "Vivek Adi; Pramod B N (popcount)"
   discord: ""
-  description: "Independent 24-bit DDS/PDM DAC and 128-bit serial population counter"
+  description: "Independent 24-bit DDS/PDM DAC and 128-bit serial popcount. Sponsored by Vensa."
   language: "Verilog"
   clock_hz: 25000000
   tiles: "1x1"

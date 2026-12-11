@@ -1,12 +1,15 @@
-# Verification
+# Simulation
 
-Install `requirements.txt` in a virtual environment, then run `make` here or
-`make test` from the repository root. `test.py` uses only top-level IO and
-can run unchanged on the hardened netlist via `make GATES=yes`.
+`test.py` drives only the public interface. The four tests cover DDS control,
+PDM density/spectrum, synchronous blanking and concurrent serial popcount.
 
-For GF180 gate-level simulation, set `PDK_ROOT`, place the generated netlist
-at `test/gate_level_netlist.v`, and use the official workflow's library
-revision. The testbench adds VPWR/VGND under GL_TEST. The GDS action supplies
-these dependencies in CI.
+| Command | Model |
+| --- | --- |
+| `make test` | RTL |
+| `make synth-test` | Generic synthesized logic |
+| `make -C test GATES=yes` | GF180 cell netlist |
 
-See ../docs/info.md for coverage and spectral measurement definitions.
+The gate-level test uses `PDK_ROOT` and `test/gate_level_netlist.v`, with GF180
+standard-cell models and VPWR/VGND connections under `GL_TEST`.
+
+See [protocols and measurements](../docs/info.md).
