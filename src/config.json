@@ -22,7 +22,7 @@
   "//": "Repair routed electrical limits and re-close setup/hold after buffering.",
   "RUN_POST_GRT_DESIGN_REPAIR": true,
   "RUN_POST_GRT_RESIZER_TIMING": true,
-  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 20,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 30,
   "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 20,
 
   "//": "Force buffered clock segments instead of one root driving 16 leaf buffers.",
