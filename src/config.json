@@ -19,6 +19,22 @@
   "//": "The value is in nanoseconds, so 20ns == 50MHz.",
   "CLOCK_PERIOD": 40,
 
+  "//": "Repair routed electrical limits and re-close setup/hold after buffering.",
+  "RUN_POST_GRT_DESIGN_REPAIR": true,
+  "RUN_POST_GRT_RESIZER_TIMING": true,
+  "GRT_DESIGN_REPAIR_MAX_SLEW_PCT": 20,
+  "GRT_DESIGN_REPAIR_MAX_CAP_PCT": 20,
+
+  "//": "Force buffered clock segments instead of one root driving 16 leaf buffers.",
+  "CTS_DISTANCE_BETWEEN_BUFFERS": 60,
+  "CTS_MAX_CAP": 0.15,
+  "CTS_MAX_SLEW": 2.0,
+
+  "//": "Sign off all reported PVT/RC corners without waiving electrical limits.",
+  "SETUP_VIOLATION_CORNERS": ["*"],
+  "MAX_SLEW_VIOLATION_CORNERS": ["*"],
+  "MAX_CAP_VIOLATION_CORNERS": ["*"],
+
   "//": "Hold slack margin - Increase them in case you are getting hold violations.",
   "PL_RESIZER_HOLD_SLACK_MARGIN": 0.1,
   "GRT_RESIZER_HOLD_SLACK_MARGIN": 0.05,

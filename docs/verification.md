@@ -71,3 +71,28 @@ removing that combinational input-to-output path. All headline local counts
 above describe the initial implementation; the revised physical results must
 be checked on the next hosted run. GitHub Pages publication is a separate
 repository setting, and its absence caused the initial viewer job to fail.
+
+## Electrical closure configuration
+
+The 40 ns clock and 1x1 tile are preserved. Post-global-route design repair
+and timing repair are enabled so resizing and buffering use routed parasitics.
+Electrical repair retains a 20% slew/capacitance margin. CTS uses 60 um buffer
+spacing and characterizes to 0.15 pF / 2 ns, below the unchanged 0.2 pF / 3 ns
+signoff limits. These are optimization targets, not relaxed timing constraints.
+
+The baseline clock root drove sixteen clkbuf_8 cells; its 0.235 pF load exceeded
+0.2 pF and its fanout exceeded ten. Shorter CTS segments are intended to build
+additional buffered branches. The prior slow-corner slew violations also
+require the routed repair passes rather than relying on placement estimates.
+
+Setup, max-slew and max-capacitance checks now cover all STA corners. The
+additional `scripts/check_physical.py` CI gate requires the aggregate and all
+nine corner counts for setup, hold, slew, capacitance and fanout to be zero,
+plus nonnegative setup/hold slack, zero physical errors and the unchanged 1x1
+die area. It rejects missing corner metrics instead of treating them as a pass.
+Its regression tests include a failing corner hidden by a clean aggregate.
+
+Inspect the latest [GDS workflow](https://github.com/vivekadi/tt_gf_24dds_sigma_delta/actions/workflows/gds.yaml)
+and its GDS_logs artifact for the measured result of each configuration. Viewer
+publication depends on the separate GitHub Pages setting and does not establish
+physical signoff. A successful build must also pass precheck and gate-level tests.

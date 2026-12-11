@@ -32,7 +32,9 @@ jobs:
           python -m cocotb_tools.check_results results.xml
 
       - name: Lint and generic synthesis simulation
-        run: make lint synth-test
+        run: |
+          python3 -m unittest discover -s scripts -p 'test_*.py'
+          make lint synth-test
 
       - name: Test Summary
         uses: test-summary/action@v2.4

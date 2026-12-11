@@ -87,7 +87,7 @@ make synth
 `make test` checks the public pins against a cycle-accurate mathematical model,
 including all four modes, extreme FTWs, partial/no-latch updates, disabled
 strobes, reset, exact DC density and reconstructed PDM spectrum. It produces
-`test/output/metrics.json` and `test/tb.fst`. Both tests also support the official
+`test/output/metrics.json` and `test/tb.fst`. The tests also support the official
 GF180 gate-level flow (`make -C test GATES=yes` with PDK_ROOT and netlist).
 
 The coherent sine test uses FTW 4096 and 65536 system-clock samples, averages
