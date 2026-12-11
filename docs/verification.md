@@ -76,7 +76,7 @@ repository setting, and its absence caused the initial viewer job to fail.
 
 The 40 ns clock and 1x1 tile are preserved. Post-global-route design repair
 and timing repair are enabled so resizing and buffering use routed parasitics.
-Electrical repair uses a 30% slew margin and a 20% capacitance margin. CTS uses 60 um buffer
+Electrical repair uses a 40% slew margin and a 20% capacitance margin. CTS uses 60 um buffer
 spacing and characterizes to 0.15 pF / 2 ns, below the unchanged 0.2 pF / 3 ns
 signoff limits. These are optimization targets, not relaxed timing constraints.
 
