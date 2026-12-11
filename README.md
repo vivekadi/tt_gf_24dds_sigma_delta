@@ -1,9 +1,11 @@
-# 24-bit DDS + first-order sigma-delta DAC — Tiny Tapeout GF180
+# DDS, sigma-delta DAC and serial popcount — Tiny Tapeout GF180
 
 Digital-only Verilog for `tt_um_dds_sigmadelta`, targeting one GF180 Tiny
 Tapeout tile at 25 MHz. Implements a serial 24-bit frequency register, a
 24-bit phase accumulator, sine/triangle/sawtooth/square waveforms, and a
 10-bit first-order one-bit PDM DAC. Reset starts an approximately 1 kHz sine.
+An independent 128-bit serial population counter uses `uio[0:5]`; both blocks
+run concurrently. See [the combined pinout and protocols](docs/info.md).
 
 See [design, pinout, programming protocol and bring-up](docs/info.md) and
 [the original plan](Documents/gf180_tiny_tapeout_1x1_plan.md).

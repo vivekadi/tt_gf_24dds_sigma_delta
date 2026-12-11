@@ -1,15 +1,16 @@
 # Based on TinyTapeout/ttgf-verilog-template (yaml_version 6).
 project:
-  title: "24-bit DDS with sigma-delta DAC"
-  author: "Vivek Adi"
+  title: "DDS, sigma-delta DAC and serial popcount"
+  author: "Vivek Adi; Pramod B N (popcount)"
   discord: ""
-  description: "Serial-programmable 24-bit DDS with four waveforms and a 10-bit first-order PDM DAC"
+  description: "Independent 24-bit DDS/PDM DAC and 128-bit serial population counter"
   language: "Verilog"
   clock_hz: 25000000
   tiles: "1x1"
   top_module: "tt_um_dds_sigmadelta"
   source_files:
     - "tt_um_dds_sigmadelta.v"
+    - "popcount128_serial.v"
 pinout:
   ui[0]: "Serial SCLK (sampled by clk)"
   ui[1]: "Serial MOSI, FTW MSB first"
@@ -27,12 +28,12 @@ pinout:
   uo[5]: "Wave sample bit 7"
   uo[6]: "Wave sample bit 8"
   uo[7]: "Wave sample bit 9"
-  uio[0]: ""
-  uio[1]: ""
-  uio[2]: ""
-  uio[3]: ""
-  uio[4]: ""
-  uio[5]: ""
+  uio[0]: "Popcount serial input"
+  uio[1]: "Popcount START (level sampled)"
+  uio[2]: "Popcount OUTPUT_VALID"
+  uio[3]: "Popcount BUSY"
+  uio[4]: "Popcount DONE"
+  uio[5]: "Popcount serial result, LSB first"
   uio[6]: ""
   uio[7]: ""
 yaml_version: 6

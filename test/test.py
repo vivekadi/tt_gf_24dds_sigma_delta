@@ -24,6 +24,39 @@ def wave(phase, mode):
     return 1023 if phase & (1 << 23) else 0
 
 
+class PopModel:
+    """Transaction-level oracle: collect 128 bits, then emit their Python sum."""
+    def __init__(self):
+        self.inputs = None
+        self.outputs = []
+        self.serial = self.valid = self.busy = self.done = 0
+
+    def tick(self, pins, ena, reset):
+        if reset:
+            self.__init__()
+        elif ena:
+            self.valid = self.done = 0
+            if pins & 2:
+                self.inputs = []
+                self.outputs = []
+                self.serial = 0
+                self.busy = 1
+            elif self.inputs is not None:
+                self.inputs.append(pins & 1)
+                if len(self.inputs) == 128:
+                    total = sum(self.inputs)
+                    self.outputs = [(total >> i) & 1 for i in range(8)]
+                    self.inputs = None
+            elif self.outputs:
+                self.serial = self.outputs.pop(0)
+                self.valid = 1
+                if not self.outputs:
+                    self.busy = 0
+                    self.done = 1
+        return ((self.serial << 5) | (self.done << 4) |
+                (self.busy << 3) | (self.valid << 2)) if ena and not reset else 0
+
+
 class Bench:
     def __init__(self, dut):
         self.dut = dut
@@ -32,14 +65,18 @@ class Bench:
         self.ftw = 671
         self.ui = 0
         self.cycles = 0
+        self.pop = PopModel()
 
-    async def tick(self, ui=None, ena=1, reset=False):
+    async def tick(self, ui=None, ena=1, reset=False, uio=None):
         if ui is not None:
             self.ui = ui
         d = self.dut
         d.clk.value = 0
         d.ui_in.value = self.ui
-        d.uio_in.value = (self.cycles * 17) & 255  # Must have no effect.
+        # Background popcount activity must not change DDS behavior.
+        pins = (self.cycles * 17) & 255 if uio is None else uio
+        d.uio_in.value = pins
+        expected_pop = self.pop.tick(pins, ena, reset)
         d.ena.value = ena
         d.rst_n.value = not reset
         sample = wave(self.phase, self.sync >> 3)
@@ -66,8 +103,9 @@ class Bench:
             expected = 0
         actual = int(d.uo_out.value)
         assert actual == expected, f"cycle {self.cycles}: {actual:#x} != {expected:#x}"
-        assert int(d.uio_out.value) == 0
-        assert int(d.uio_oe.value) == 0
+        assert int(d.uio_out.value) == expected_pop, (
+            f"popcount cycle {self.cycles}: {int(d.uio_out.value):#x} != {expected_pop:#x}")
+        assert int(d.uio_oe.value) == 0x3C
         self.cycles += 1
         return actual & 1, sample
 
@@ -193,3 +231,84 @@ async def synchronous_output_blanking(dut):
     await Timer(5, unit="ns")
     assert int(dut.uo_out.value) == 0
     await b.tick()
+
+
+@cocotb.test()
+async def independent_popcount_transactions(dut):
+    b = Bench(dut)
+    await b.hold(0, reset=True, uio=0)
+    rng = random.Random(128)
+    patterns = [0, (1 << 128) - 1, 1, 1 << 127,
+                int("10" * 64, 2), (1 << 75) - 1]
+    patterns += [rng.getrandbits(128) for _ in range(26)]
+    for index, pattern in enumerate(patterns):
+        mode, ftw = index % 4, rng.randrange(1 << 24)
+        # Legal DDS programming overlaps the popcount receive window.
+        program = []
+        for bit in range(23, -1, -1):
+            pins = (mode << 3) | (((ftw >> bit) & 1) << 1)
+            program += [pins] * 4 + [pins | 1] * 4
+        program += [mode << 3] * 4 + [(mode << 3) | 4] * 4 + [mode << 3] * 4
+        for ui in program[:96]:
+            await b.tick(ui, uio=0)
+        pending = iter(program[96:])
+
+        async def step(pins, **kwargs):
+            await b.tick(next(pending, mode << 3), uio=pins, **kwargs)
+
+        await step(2)
+        assert int(dut.uio_out.value) == 8  # Busy, no valid output yet.
+        for bit in range(128):
+            if index == 6 and bit == 53:
+                # No bits consumed while disabled; inputs may toggle freely.
+                for _ in range(17):
+                    await b.tick(mode << 3, uio=rng.randrange(256), ena=0)
+            await step((pattern >> bit) & 1)
+            assert int(dut.uio_out.value) & 0x1C == 8
+        result = 0
+        for bit in range(8):
+            if index == 7 and bit == 3:
+                for _ in range(11):
+                    await b.tick(mode << 3, uio=0, ena=0)
+            await step(0)
+            out = int(dut.uio_out.value)
+            assert out & 4
+            assert bool(out & 16) == (bit == 7)
+            assert bool(out & 8) == (bit != 7)
+            result |= ((out >> 5) & 1) << bit
+        assert result == pattern.bit_count(), (index, result, pattern.bit_count())
+        await step(0)
+        assert int(dut.uio_out.value) & 0x1C == 0
+        if index != 6:  # Disabling DDS while programming discards serial edges.
+            assert b.ftw == ftw
+
+    # START is level-sensitive: held high restarts, rather than consuming data.
+    for _ in range(20):
+        await b.tick(0, uio=3)
+    for _ in range(128):
+        await b.tick(0, uio=1)
+    result = 0
+    for bit in range(8):
+        await b.tick(0, uio=0)
+        result |= ((int(dut.uio_out.value) >> 5) & 1) << bit
+    assert result == 128
+
+    # START aborts both receive and transmit phases; shared reset aborts too.
+    for received in (23, 130):
+        await b.tick(0, uio=2)
+        for _ in range(received):
+            await b.tick(0, uio=1)
+        await b.tick(0, uio=2)
+        for _ in range(128):
+            await b.tick(0, uio=0)
+        for _ in range(8):
+            await b.tick(0, uio=0)
+            assert int(dut.uio_out.value) & 32 == 0
+    for received in (63, 132):
+        await b.tick(0, uio=2)
+        for _ in range(received):
+            await b.tick(0, uio=1)
+        await b.tick(0, uio=0, reset=True, ena=0)
+        for _ in range(140):
+            await b.tick(0, uio=0)
+            assert int(dut.uio_out.value) == 0

@@ -103,7 +103,17 @@ module tt_um_dds_sigmadelta (
         output_active <= rst_n && ena;
 
     assign uo_out = output_active ? {wave_out[9:3], sigma_acc[10]} : 8'b0;
-    assign uio_out = 8'b0;
-    assign uio_oe = 8'b0;
-    wire _unused = &{ui_in[7:5], uio_in, 1'b0};
+    // Independent serial popcount: no DDS state or signal feeds this core.
+    wire pop_serial_out, pop_valid, pop_busy, pop_done;
+    popcount128_serial popcount (
+        .clk(clk), .rst_n(rst_n), .ena(ena),
+        .serial_in(uio_in[0]), .start(uio_in[1]),
+        .serial_out(pop_serial_out), .output_valid(pop_valid),
+        .busy(pop_busy), .done(pop_done)
+    );
+    assign uio_out = output_active
+                     ? {2'b00, pop_serial_out, pop_done, pop_busy, pop_valid, 2'b00}
+                     : 8'b0;
+    assign uio_oe = 8'h3c;  // uio[5:2] outputs; remaining pins are inputs.
+    wire _unused = &{ui_in[7:5], uio_in[7:2], 1'b0};
 endmodule

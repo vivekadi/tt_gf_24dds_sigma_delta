@@ -5,7 +5,7 @@ test:
 	python3 -m cocotb_tools.check_results test/results.xml
 
 lint:
-	verilator --lint-only --Wall src/tt_um_dds_sigmadelta.v
+	verilator --lint-only --Wall --top-module tt_um_dds_sigmadelta src/tt_um_dds_sigmadelta.v src/popcount128_serial.v
 
 synth:
 	mkdir -p build

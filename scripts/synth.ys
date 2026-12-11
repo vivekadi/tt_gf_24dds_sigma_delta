@@ -1,4 +1,4 @@
-read_verilog src/tt_um_dds_sigmadelta.v
+read_verilog src/tt_um_dds_sigmadelta.v src/popcount128_serial.v
 hierarchy -check -top tt_um_dds_sigmadelta
 synth -top tt_um_dds_sigmadelta
 check -assert

@@ -3,7 +3,9 @@
 A 24-bit direct digital synthesizer (DDS) generates sine, triangle, sawtooth,
 or square samples. A first-order 10-bit sigma-delta DAC converts each unsigned
 sample to a one-bit pulse-density stream on `uo_out[0]`. Analog reconstruction
-is external; this design contains no ADC, comparator, or analog macro.
+is external; this design contains no ADC, comparator, or analog macro. An independent 128-bit serial population counter occupies
+uio[0:5] and runs concurrently with the DDS. The blocks share only clk, rst_n,
+and ena; the popcount never reads DDS data or alters the tuning registers.
 
 The phase accumulator advances once per enabled system clock. Its frequency is
 `FTW * f_clk / 16777216`. At 25 MHz, resolution is 1.490116119 Hz. Reset loads
@@ -30,7 +32,7 @@ sample. Its mean output is `sample / 1024`. Thus code 1023 has density
 | --- | --- |
 | clk | 25 MHz target system clock; all registers use this clock |
 | rst_n | Synchronous active-low reset, priority over ena |
-| ena | High runs the core; low freezes phase, FTW, shift register and DAC residue |
+| ena | High runs both cores; low freezes their state and blanks data/status outputs |
 | ui_in[0] | Serial SCLK, sampled input (not a clock tree) |
 | ui_in[1] | Serial MOSI, MSB first |
 | ui_in[2] | Rising edge commits shift register to active FTW |
@@ -38,8 +40,14 @@ sample. Its mean output is `sample / 1024`. Thus code 1023 has density
 | ui_in[7:5] | Unused; tie low |
 | uo_out[0] | PDM output |
 | uo_out[7:1] | wave_out[9:3] |
-| uio_in[7:0] | Unused |
-| uio_out, uio_oe | Always zero; bidirectional pins are inputs |
+| uio[0] | Popcount serial input, synchronous to clk |
+| uio[1] | Popcount START, sampled high restarts transaction |
+| uio[2] | Popcount OUTPUT_VALID |
+| uio[3] | Popcount BUSY |
+| uio[4] | Popcount DONE |
+| uio[5] | Popcount serial output, LSB first |
+| uio[7:6] | Unused inputs; tie low |
+| uio_oe | 0x3c: uio[5:2] are outputs, uio[1:0] and uio[7:6] are inputs |
 
 Outputs are masked to zero on a rising system-clock edge that samples reset
 asserted or ena low. Blanking is synchronous; allow a clock edge after changing
@@ -50,6 +58,38 @@ least four system clocks before re-enabling to drain any pending edges.
 Changing ena does not restart phase. Reset restarts phase and the DAC residue.
 FTW changes preserve phase continuity and take effect in the phase increment
 on the clock after the commit. Waveform changes are live and may be discontinuous.
+
+## Independent serial popcount
+
+1. Hold START (uio[1]) high for one rising clk edge with ena high. BUSY rises;
+   that edge clears the previous count and does not consume a data bit.
+2. Lower START and supply 128 bits on uio[0], one per enabled rising clk edge.
+   Meet input setup/hold relative to clk. There is no asynchronous serial-clock
+   input or input synchronizer on this full-rate serial interface.
+3. Starting on the next rising edge after bit 128, uio[5] presents the eight-bit
+   count, LSB first, for eight enabled clock cycles. OUTPUT_VALID is high for
+   each of those cycles, including zero-valued bits. Possible results are 0–128.
+4. DONE is high for the eighth valid output bit, when BUSY falls. VALID and DONE
+   fall on the next enabled clock. Serial output retains its last bit until
+   START/reset or the next output bit. Always qualify it with OUTPUT_VALID.
+
+The transaction requires 137 enabled edges including START: 1 start + 128
+receive + 8 transmit. At 25 MHz this is 5.48 us without pauses. START is level
+sensitive, not edge detected: holding it high repeatedly restarts the core.
+START may abort and restart either input or output phase without disturbing
+DDS operation. Shared synchronous reset aborts both cores. With ena low the
+popcount state freezes and data/status outputs are blanked after a clock edge;
+on resuming, the transaction continues. A synchronous host must pause its bit
+stream while ena is low. Do not drive the chip's uio[5:2] output pins externally.
+
+The core is adapted from Pramod B N's Apache-2.0 source in the supplied
+`ripple_carry_adder-main.zip`, member `ripple_carry_adder-main/src/project.v`
+(SHA-256 `7edabe269bad8e3be2c909210b9b5223c66c6bb81d808ac248ff2ceec7445833`).
+The adaptation separates core ports, uses synchronous reset like the DDS, adds
+ena pause support and remaps IO; it retains the original count/serialization
+algorithm, level-sensitive restart and author copyright. Both use the existing
+Apache-2.0 license. The original 100 kHz project setting is replaced by the
+combined tile's 25 MHz target.
 
 # How to test
 
@@ -85,7 +125,7 @@ make synth
 ```
 
 `make test` checks the public pins against a cycle-accurate mathematical model,
-including all four modes, extreme FTWs, partial/no-latch updates, disabled
+including concurrent popcount transactions, all four modes, extreme FTWs, partial/no-latch updates, disabled
 strobes, reset, exact DC density and reconstructed PDM spectrum. It produces
 `test/output/metrics.json` and `test/tb.fst`. The tests also support the official
 GF180 gate-level flow (`make -C test GATES=yes` with PDK_ROOT and netlist).

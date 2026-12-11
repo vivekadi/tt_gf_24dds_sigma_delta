@@ -96,3 +96,21 @@ Inspect the latest [GDS workflow](https://github.com/vivekadi/tt_gf_24dds_sigma_
 and its GDS_logs artifact for the measured result of each configuration. Viewer
 publication depends on the separate GitHub Pages setting and does not establish
 physical signoff. A successful build must also pass precheck and gate-level tests.
+
+## Combined DDS and popcount revision
+
+The independent serial popcount core uses the previously unused bidirectional
+pins; DDS dedicated inputs/outputs and its programming protocol are unchanged.
+The combined target remains one GF180 tile at a 40 ns clock period. The source
+and license provenance and complete new pinout are documented in docs/info.md.
+
+The public-pin testbench now checks both blocks on every clock with independent
+DDS and transaction-level population-count oracles. It covers 0/128 extremes,
+single bits at both ends, alternating and 75-bit patterns, and 26 seeded random
+128-bit words. Legal DDS serial programming overlaps popcount input reception.
+Further cases pause reception/transmission, hold START high, restart either
+phase, and reset either phase while ena is low. The same tests run on RTL,
+Yosys's generic netlist, and the hardened GF180 cell netlist. The all-corner
+physical signoff gate and the 1x1 footprint check are retained for this revision.
+Earlier measured physical results in this file describe the DDS-only baseline;
+use the combined revision's CI artifacts to assess its actual area and timing.

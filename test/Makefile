@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(CURDIR)/../src
-PROJECT_SOURCES = tt_um_dds_sigmadelta.v
+PROJECT_SOURCES = tt_um_dds_sigmadelta.v popcount128_serial.v
 
 ifneq ($(GATES),yes)
 
